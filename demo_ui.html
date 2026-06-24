@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Task-02 · Image Generation with Pre-trained Models</title>
+  <meta name="description" content="Utilize pre-trained generative models like DALL-E-mini and Stable Diffusion to create images from text prompts."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+  <style>
+    /* ── Reset & Variables ──────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --primary:   #6C63FF;
+      --secondary: #FF6584;
+      --accent:    #43E97B;
+      --purple:    #8B5CF6;
+      --cyan:      #38BDF8;
+      --bg:        #0D0D1A;
+      --bg2:       #12112A;
+      --card:      rgba(255,255,255,0.04);
+      --card-hover:rgba(108,99,255,0.12);
+      --border:    rgba(108,99,255,0.25);
+      --text:      #E8E8FF;
+      --muted:     rgba(232,232,255,0.5);
+      --glow:      0 0 30px rgba(108,99,255,0.4);
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* ── Background Orbs ────────────────────────────────────────── */
+    .bg-orbs {
+      position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      overflow: hidden;
+    }
+    .orb {
+      position: absolute; border-radius: 50%;
+      filter: blur(80px); opacity: 0.18;
+      animation: float 8s ease-in-out infinite;
+    }
+    .orb-1 { width: 600px; height: 600px; background: var(--primary); top:-200px; left:-200px; animation-delay:0s; }
+    .orb-2 { width: 500px; height: 500px; background: var(--secondary); bottom:-150px; right:-150px; animation-delay:-3s; }
+    .orb-3 { width: 350px; height: 350px; background: var(--accent); top:40%; left:40%; animation-delay:-6s; }
+
+    @keyframes float {
+      0%,100% { transform: translateY(0) scale(1); }
+      50%      { transform: translateY(-30px) scale(1.05); }
+    }
+
+    /* ── Layout ─────────────────────────────────────────────────── */
+    .container { max-width: 1280px; margin: 0 auto; padding: 0 2rem; position: relative; z-index: 1; }
+
+    /* ── Navbar ─────────────────────────────────────────────────── */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      background: rgba(13,13,26,0.8);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 0;
+    }
+    nav .nav-inner {
+      max-width: 1280px; margin: 0 auto; padding: 0 2rem;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .nav-logo { display: flex; align-items: center; gap: 0.6rem; font-weight: 800; font-size: 1.1rem; }
+    .nav-logo .badge {
+      background: linear-gradient(135deg, var(--primary), var(--purple));
+      padding: 0.2rem 0.6rem; border-radius: 0.4rem; font-size: 0.75rem; font-weight: 700;
+    }
+    .nav-links { display: flex; gap: 2rem; list-style: none; }
+    .nav-links a { color: var(--muted); text-decoration: none; font-weight: 600; font-size: 0.9rem; transition: color 0.2s; }
+    .nav-links a:hover { color: var(--text); }
+
+    /* ── Hero ───────────────────────────────────────────────────── */
+    .hero {
+      min-height: 100vh; display: flex; align-items: center;
+      padding-top: 80px;
+      text-align: center;
+    }
+    .hero-inner { width: 100%; }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      background: var(--card); border: 1px solid var(--border);
+      padding: 0.4rem 1rem; border-radius: 2rem; font-size: 0.85rem;
+      color: var(--muted); margin-bottom: 1.5rem;
+      animation: fadeUp 0.6s ease both;
+    }
+    .hero-badge span { color: var(--primary); font-weight: 700; }
+
+    .hero h1 {
+      font-size: clamp(2.5rem, 6vw, 5rem);
+      font-weight: 900; line-height: 1.1;
+      background: linear-gradient(135deg, #fff 0%, var(--primary) 40%, var(--secondary) 70%, var(--accent) 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      margin-bottom: 1.5rem;
+      animation: fadeUp 0.6s 0.1s ease both;
+    }
+
+    .hero p {
+      font-size: 1.2rem; color: var(--muted); max-width: 680px; margin: 0 auto 2.5rem;
+      animation: fadeUp 0.6s 0.2s ease both;
+    }
+
+    .hero-btns {
+      display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;
+      animation: fadeUp 0.6s 0.3s ease both;
+    }
+
+    .btn {
+      padding: 0.85rem 2rem; border-radius: 0.75rem; font-weight: 700; font-size: 1rem;
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 0.5rem;
+      transition: all 0.25s ease;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), var(--purple));
+      color: white; border: none;
+      box-shadow: 0 4px 20px rgba(108,99,255,0.4);
+    }
+    .btn-primary:hover { transform: translateY(-3px); box-shadow: 0 8px 30px rgba(108,99,255,0.6); }
+    .btn-outline {
+      background: transparent; color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-outline:hover { background: var(--card-hover); border-color: var(--primary); transform: translateY(-2px); }
+
+    /* ── Stats ──────────────────────────────────────────────────── */
+    .stats {
+      display: flex; gap: 2rem; justify-content: center; flex-wrap: wrap;
+      margin-top: 3rem; animation: fadeUp 0.6s 0.4s ease both;
+    }
+    .stat { text-align: center; }
+    .stat-num { font-size: 2rem; font-weight: 900; background: linear-gradient(135deg, var(--primary), var(--cyan)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .stat-label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+
+    /* ── Sections ───────────────────────────────────────────────── */
+    section { padding: 5rem 0; }
+    .section-label {
+      display: inline-block; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.1em;
+      color: var(--primary); text-transform: uppercase; margin-bottom: 0.75rem;
+    }
+    .section-title {
+      font-size: clamp(1.8rem, 3vw, 2.8rem); font-weight: 800; margin-bottom: 1rem;
+      background: linear-gradient(135deg, var(--text), var(--muted));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .section-sub { color: var(--muted); font-size: 1rem; max-width: 600px; }
+
+    /* ── Model Cards ────────────────────────────────────────────── */
+    .models-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; margin-top: 3rem; }
+
+    .model-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 1rem; padding: 2rem;
+      transition: all 0.3s ease;
+      position: relative; overflow: hidden;
+    }
+    .model-card::before {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(135deg, transparent, rgba(108,99,255,0.05));
+      opacity: 0; transition: opacity 0.3s;
+    }
+    .model-card:hover { transform: translateY(-6px); border-color: var(--primary); box-shadow: var(--glow); }
+    .model-card:hover::before { opacity: 1; }
+
+    .model-icon { font-size: 2.5rem; margin-bottom: 1rem; }
+    .model-name { font-size: 1.3rem; font-weight: 800; margin-bottom: 0.5rem; }
+    .model-desc { color: var(--muted); font-size: 0.9rem; margin-bottom: 1.5rem; line-height: 1.6; }
+
+    .model-meta { display: flex; flex-direction: column; gap: 0.5rem; }
+    .meta-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; }
+    .meta-label { color: var(--muted); }
+    .meta-value { font-weight: 700; }
+    .tag { padding: 0.2rem 0.6rem; border-radius: 0.4rem; font-size: 0.75rem; font-weight: 700; }
+    .tag-green  { background: rgba(67,233,123,0.15); color: var(--accent); }
+    .tag-yellow { background: rgba(250,204,21,0.15);  color: #FBBF24; }
+    .tag-purple { background: rgba(139,92,246,0.15);  color: var(--purple); }
+
+    .stars { color: #FBBF24; }
+
+    /* ── Architecture ───────────────────────────────────────────── */
+    .arch-box {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 1rem; padding: 2.5rem; margin-top: 3rem;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.95rem;
+    }
+    .arch-flow {
+      display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+      gap: 0.5rem; margin: 1.5rem 0;
+    }
+    .arch-node {
+      background: linear-gradient(135deg, rgba(108,99,255,0.2), rgba(139,92,246,0.2));
+      border: 1px solid var(--border); border-radius: 0.6rem;
+      padding: 0.6rem 1.2rem; font-size: 0.85rem; font-weight: 700;
+      white-space: nowrap;
+    }
+    .arch-arrow { color: var(--primary); font-size: 1.4rem; font-weight: 900; }
+
+    /* ── Experiments ────────────────────────────────────────────── */
+    .exp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.5rem; margin-top: 2.5rem; }
+    .exp-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 1rem;
+      padding: 1.75rem; transition: all 0.3s ease;
+    }
+    .exp-card:hover { border-color: var(--primary); box-shadow: 0 4px 20px rgba(108,99,255,0.2); }
+    .exp-icon { font-size: 2rem; margin-bottom: 0.75rem; }
+    .exp-title { font-size: 1.1rem; font-weight: 800; margin-bottom: 0.5rem; }
+    .exp-desc { color: var(--muted); font-size: 0.9rem; }
+
+    /* ── Notebook Sections ──────────────────────────────────────── */
+    .nb-list { list-style: none; margin-top: 2rem; display: flex; flex-direction: column; gap: 0.75rem; }
+    .nb-item {
+      display: flex; align-items: flex-start; gap: 1rem;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 0.75rem; padding: 1.25rem 1.5rem;
+      transition: all 0.2s ease;
+    }
+    .nb-item:hover { border-color: var(--primary); background: var(--card-hover); }
+    .nb-num {
+      background: linear-gradient(135deg, var(--primary), var(--purple));
+      color: white; font-weight: 800; font-size: 0.8rem;
+      width: 28px; height: 28px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .nb-content { flex: 1; }
+    .nb-name { font-weight: 700; font-size: 1rem; margin-bottom: 0.2rem; }
+    .nb-detail { color: var(--muted); font-size: 0.85rem; }
+
+    /* ── Params Table ───────────────────────────────────────────── */
+    .params-table {
+      width: 100%; border-collapse: collapse; margin-top: 2rem;
+      font-size: 0.9rem;
+    }
+    .params-table th {
+      background: rgba(108,99,255,0.2); padding: 0.9rem 1.2rem;
+      text-align: left; font-weight: 700; color: var(--primary);
+      border-bottom: 2px solid var(--border);
+    }
+    .params-table td {
+      padding: 0.9rem 1.2rem; border-bottom: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .params-table td:first-child { color: var(--text); font-weight: 600; font-family: 'JetBrains Mono', monospace; }
+    .params-table tr:hover td { background: var(--card); }
+
+    /* ── Prompt Tips ────────────────────────────────────────────── */
+    .tips-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; margin-top: 2rem; }
+    .tip-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 0.75rem;
+      padding: 1.25rem 1.5rem; border-left: 3px solid;
+    }
+    .tip-card:nth-child(1) { border-left-color: var(--primary); }
+    .tip-card:nth-child(2) { border-left-color: var(--secondary); }
+    .tip-card:nth-child(3) { border-left-color: var(--accent); }
+    .tip-card:nth-child(4) { border-left-color: var(--cyan); }
+    .tip-card:nth-child(5) { border-left-color: var(--purple); }
+    .tip-title { font-weight: 800; margin-bottom: 0.4rem; font-size: 0.95rem; }
+    .tip-desc  { color: var(--muted); font-size: 0.85rem; }
+    .tip-example { font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; color: var(--accent); margin-top: 0.5rem; background: rgba(67,233,123,0.08); padding: 0.4rem 0.6rem; border-radius: 0.3rem; }
+
+    /* ── Interactive Demo ───────────────────────────────────────── */
+    .demo-box {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 1rem; padding: 2rem; margin-top: 2rem;
+    }
+    .demo-title { font-weight: 800; font-size: 1.1rem; margin-bottom: 1.5rem; }
+    .prompt-input-area {
+      display: flex; gap: 0.75rem; flex-wrap: wrap;
+    }
+    .prompt-input {
+      flex: 1; min-width: 250px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border); border-radius: 0.6rem;
+      padding: 0.85rem 1.2rem; color: var(--text);
+      font-family: inherit; font-size: 0.95rem; outline: none;
+      transition: border-color 0.2s;
+    }
+    .prompt-input:focus { border-color: var(--primary); }
+    .prompt-input::placeholder { color: var(--muted); }
+
+    .demo-params { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 1.5rem 0; }
+    .param-group { flex: 1; min-width: 180px; }
+    .param-label { font-size: 0.8rem; font-weight: 700; color: var(--muted); margin-bottom: 0.5rem; display: flex; justify-content: space-between; }
+    .param-label span { color: var(--primary); font-family: monospace; }
+    input[type="range"] {
+      width: 100%; accent-color: var(--primary); cursor: pointer;
+    }
+
+    .gen-btn {
+      width: 100%; padding: 1rem;
+      background: linear-gradient(135deg, var(--primary), var(--purple));
+      color: white; border: none; border-radius: 0.75rem;
+      font-size: 1rem; font-weight: 700; cursor: pointer;
+      transition: all 0.25s ease;
+      box-shadow: 0 4px 20px rgba(108,99,255,0.4);
+    }
+    .gen-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(108,99,255,0.6); }
+    .gen-btn:active { transform: translateY(0); }
+
+    .demo-output {
+      margin-top: 1.5rem; min-height: 200px;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem;
+    }
+
+    .img-placeholder {
+      background: linear-gradient(135deg, rgba(108,99,255,0.1), rgba(255,101,132,0.1));
+      border: 2px dashed var(--border); border-radius: 0.75rem;
+      display: flex; align-items: center; justify-content: center;
+      min-height: 200px; font-size: 2rem; flex-direction: column; gap: 0.5rem;
+      color: var(--muted); font-size: 0.85rem; text-align: center; padding: 1rem;
+    }
+    .img-placeholder .icon { font-size: 2.5rem; }
+    .img-placeholder.generating { animation: pulse 1.5s ease-in-out infinite; }
+    @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.5; } }
+
+    .generated-card {
+      border-radius: 0.75rem; overflow: hidden; position: relative;
+      border: 1px solid var(--border); transition: all 0.25s;
+    }
+    .generated-card:hover { transform: scale(1.02); box-shadow: var(--glow); }
+    .generated-card canvas { display: block; width: 100%; }
+    .img-label {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      background: linear-gradient(transparent, rgba(0,0,0,0.8));
+      padding: 2rem 0.75rem 0.75rem;
+      font-size: 0.75rem; color: rgba(255,255,255,0.8);
+    }
+
+    .style-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0; }
+    .style-chip {
+      padding: 0.35rem 0.85rem; border-radius: 2rem; font-size: 0.8rem; font-weight: 600;
+      cursor: pointer; border: 1px solid var(--border); background: var(--card);
+      transition: all 0.2s; color: var(--muted);
+    }
+    .style-chip:hover, .style-chip.active {
+      border-color: var(--primary); background: rgba(108,99,255,0.15); color: var(--text);
+    }
+
+    /* ── References ─────────────────────────────────────────────── */
+    .refs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; margin-top: 2rem; }
+    .ref-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 0.75rem;
+      padding: 1.25rem 1.5rem; text-decoration: none; color: var(--text);
+      transition: all 0.2s ease; display: block;
+    }
+    .ref-card:hover { border-color: var(--primary); background: var(--card-hover); transform: translateY(-3px); }
+    .ref-num { font-size: 0.75rem; font-weight: 700; color: var(--primary); margin-bottom: 0.3rem; }
+    .ref-title { font-weight: 700; font-size: 0.95rem; margin-bottom: 0.3rem; }
+    .ref-sub { color: var(--muted); font-size: 0.8rem; }
+
+    /* ── Footer ─────────────────────────────────────────────────── */
+    footer {
+      border-top: 1px solid var(--border); padding: 2rem 0; text-align: center;
+      color: var(--muted); font-size: 0.85rem;
+    }
+    footer a { color: var(--primary); text-decoration: none; }
+
+    /* ── Animations ─────────────────────────────────────────────── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .reveal { opacity: 0; transform: translateY(30px); transition: all 0.6s ease; }
+    .reveal.visible { opacity: 1; transform: translateY(0); }
+
+    /* ── Responsive ─────────────────────────────────────────────── */
+    @media (max-width: 768px) {
+      .nav-links { display: none; }
+      .hero h1 { font-size: 2.5rem; }
+      .stats { gap: 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Background -->
+<div class="bg-orbs">
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+</div>
+
+<!-- Navbar -->
+<nav>
+  <div class="nav-inner">
+    <div class="nav-logo">
+      🎨
+      <span>ImageGen Studio</span>
+      <span class="badge">Task-02</span>
+    </div>
+    <ul class="nav-links">
+      <li><a href="#models">Models</a></li>
+      <li><a href="#architecture">Architecture</a></li>
+      <li><a href="#experiments">Experiments</a></li>
+      <li><a href="#demo">Demo</a></li>
+      <li><a href="#references">References</a></li>
+    </ul>
+  </div>
+</nav>
+
+<!-- Hero -->
+<section class="hero">
+  <div class="container hero-inner">
+    <div class="hero-badge">
+      <span>Task-02</span> · Generative AI Series
+    </div>
+
+    <h1>Image Generation<br/>with Pre-trained Models</h1>
+
+    <p>
+      Harness the power of <strong>Stable Diffusion</strong>, <strong>DALL-E mini</strong>, and <strong>DALL-E 3</strong>
+      to conjure stunning images from simple text prompts using state-of-the-art generative AI.
+    </p>
+
+    <div class="hero-btns">
+      <a href="#demo" class="btn btn-primary">
+        🚀 Try Interactive Demo
+      </a>
+      <a href="#models" class="btn btn-outline">
+        📖 Explore Models
+      </a>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-num">3</div>
+        <div class="stat-label">AI Models</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num">8</div>
+        <div class="stat-label">Art Styles</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num">8</div>
+        <div class="stat-label">Notebook Sections</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num">∞</div>
+        <div class="stat-label">Prompts</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Models -->
+<section id="models">
+  <div class="container">
+    <p class="section-label">Pre-trained Models</p>
+    <h2 class="section-title">Three Powerful Generative AI Models</h2>
+    <p class="section-sub">Each model offers unique trade-offs between cost, quality, speed, and control.</p>
+
+    <div class="models-grid reveal">
+
+      <div class="model-card">
+        <div class="model-icon">🌌</div>
+        <div class="model-name">Stable Diffusion 2.1</div>
+        <div class="model-desc">
+          A latent diffusion model that generates high-quality images locally — no internet required.
+          Full control over every parameter: steps, CFG scale, image size, seed, and negative prompts.
+        </div>
+        <div class="model-meta">
+          <div class="meta-row">
+            <span class="meta-label">Cost</span>
+            <span class="tag tag-green">🆓 Free (Local)</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">Quality</span>
+            <span class="stars">★★★★☆</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">Speed (GPU)</span>
+            <span class="meta-value">3–15s</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">API Key</span>
+            <span class="tag tag-green">Not Required</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">Provider</span>
+            <span class="meta-value">Hugging Face 🤗</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">Resolution</span>
+            <span class="meta-value">Up to 768×768</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="model-card">
+        <div class="model-icon">🤖</div>
+        <div class="model-name">DALL-E mini (Craiyon)</div>
+        <div class="model-desc">
+          A lightweight, freely accessible model originally inspired by DALL-E. Available via the
+          Craiyon API — no API key needed. Generates 9 images per request in 30–60 seconds.
+        </div>
+        <div class="model-meta">
+          <div class="meta-row">
+            <span class="meta-label">Cost</span>
+            <span class="tag tag-green">🆓 Free (API)</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">Quality</span>
+            <span class="stars">★★☆☆☆</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">Speed</span>
+            <span class="meta-value">30–60s</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">API Key</span>
+            <span class="tag tag-green">Not Required</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">Provider</span>
+            <span class="meta-value">Craiyon</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">Resolution</span>
+            <span class="meta-value">256×256</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="model-card">
+        <div class="model-icon">✨</div>
+        <div class="model-name">OpenAI DALL-E 3</div>
+        <div class="model-desc">
+          OpenAI's flagship image generation model. Exceptional prompt adherence, photorealistic output,
+          and support for portrait/landscape orientations up to 1792×1024. Best for production use.
+        </div>
+        <div class="model-meta">
+          <div class="meta-row">
+            <span class="meta-label">Cost</span>
+            <span class="tag tag-yellow">💰 ~$0.04/img</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">Quality</span>
+            <span class="stars">★★★★★</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">Speed</span>
+            <span class="meta-value">5–15s</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">API Key</span>
+            <span class="tag tag-purple">OpenAI Required</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">Provider</span>
+            <span class="meta-value">OpenAI</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">Resolution</span>
+            <span class="meta-value">Up to 1792×1024</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- Architecture -->
+<section id="architecture" style="background: linear-gradient(180deg, transparent, rgba(108,99,255,0.04), transparent);">
+  <div class="container">
+    <p class="section-label">How It Works</p>
+    <h2 class="section-title">Stable Diffusion Architecture</h2>
+    <p class="section-sub">
+      Stable Diffusion uses <em>Latent Diffusion</em> — working in a compressed latent space
+      rather than pixel space, making generation fast and memory-efficient.
+    </p>
+
+    <div class="arch-box reveal">
+      <div style="font-weight:800; color:var(--primary); margin-bottom:1rem; font-size:1rem;">⚙️ Inference Pipeline</div>
+      <div class="arch-flow">
+        <div class="arch-node">📝 Text Prompt</div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node">🔤 CLIP Encoder</div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node">📐 Embedding Vector</div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node">🎲 Random Noise</div>
+        <div class="arch-arrow">+</div>
+        <div class="arch-node">🧠 U-Net Denoiser<br/><small style="color:var(--muted)">(N steps)</small></div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node">🗜️ VAE Decoder</div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node">🖼️ Final Image</div>
+      </div>
+      <div style="margin-top:1.5rem; display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:1rem; font-size:0.85rem; color:var(--muted);">
+        <div>
+          <strong style="color:var(--text)">🔤 CLIP Text Encoder</strong><br/>
+          Converts text → 768-dim embedding. Trained on 400M image-text pairs.
+        </div>
+        <div>
+          <strong style="color:var(--text)">🧠 U-Net Denoiser</strong><br/>
+          Iteratively removes noise from latent using cross-attention to the text embedding.
+        </div>
+        <div>
+          <strong style="color:var(--text)">🗜️ VAE Decoder</strong><br/>
+          Decodes compressed 64×64 latent → 512×512 pixel image.
+        </div>
+        <div>
+          <strong style="color:var(--text)">🎛️ DPM-Solver++ Scheduler</strong><br/>
+          Faster high-quality scheduling — 20 steps = quality of 50 DDPM steps.
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Experiments -->
+<section id="experiments">
+  <div class="container">
+    <p class="section-label">Key Experiments</p>
+    <h2 class="section-title">What the Notebook Explores</h2>
+    <p class="section-sub">8 sections covering everything from basics to advanced techniques.</p>
+
+    <ul class="nb-list reveal">
+      <li class="nb-item">
+        <div class="nb-num">1</div>
+        <div class="nb-content">
+          <div class="nb-name">⚙️ Environment Setup & GPU Detection</div>
+          <div class="nb-detail">Auto-installs all dependencies. Detects CUDA GPU and configures float16 for memory efficiency.</div>
+        </div>
+      </li>
+      <li class="nb-item">
+        <div class="nb-num">2</div>
+        <div class="nb-content">
+          <div class="nb-name">🌌 Stable Diffusion — Basic Text-to-Image</div>
+          <div class="nb-detail">Load the SD 2.1 pipeline with DPM-Solver++ scheduler. Generate first image from a prompt with 25 steps.</div>
+        </div>
+      </li>
+      <li class="nb-item">
+        <div class="nb-num">3</div>
+        <div class="nb-content">
+          <div class="nb-name">🚫 Negative Prompts — Quality Improvement</div>
+          <div class="nb-detail">Side-by-side comparison with/without negative prompts. Shows how excluding artifacts improves quality.</div>
+        </div>
+      </li>
+      <li class="nb-item">
+        <div class="nb-num">4</div>
+        <div class="nb-content">
+          <div class="nb-name">🎛️ Guidance Scale (CFG) Sweep</div>
+          <div class="nb-detail">Tests CFG values 2, 5, 7.5, 12, 20. Visualizes the creative-vs-strict spectrum with the same seed.</div>
+        </div>
+      </li>
+      <li class="nb-item">
+        <div class="nb-num">5</div>
+        <div class="nb-content">
+          <div class="nb-name">⏱️ Inference Steps Analysis</div>
+          <div class="nb-detail">Tests 5, 10, 20, 30, 50 steps. Plots generation time vs. quality — finds the optimal 20–30 step sweet spot.</div>
+        </div>
+      </li>
+      <li class="nb-item">
+        <div class="nb-num">6</div>
+        <div class="nb-content">
+          <div class="nb-name">🤖 DALL-E mini (Craiyon API)</div>
+          <div class="nb-detail">Calls the free Craiyon API. Receives 9 images per prompt and displays them in a 3×3 grid.</div>
+        </div>
+      </li>
+      <li class="nb-item">
+        <div class="nb-num">7</div>
+        <div class="nb-content">
+          <div class="nb-name">🖼️ Image-to-Image Transformation</div>
+          <div class="nb-detail">Transform an existing image using a new prompt with controllable strength (0–1).</div>
+        </div>
+      </li>
+      <li class="nb-item">
+        <div class="nb-num">8</div>
+        <div class="nb-content">
+          <div class="nb-name">🎭 Style Transfer Gallery</div>
+          <div class="nb-detail">Same subject rendered in 6 styles: Photorealistic, Oil Painting, Watercolor, Anime, Pencil Sketch, Cyberpunk.</div>
+        </div>
+      </li>
+    </ul>
+
+    <div class="exp-grid reveal" style="margin-top:3rem;">
+      <div class="exp-card">
+        <div class="exp-icon">📊</div>
+        <div class="exp-title">CFG Scale Effect</div>
+        <div class="exp-desc">CFG 2 = creative/abstract · CFG 7.5 = balanced (best) · CFG 20 = rigid, possibly unnatural</div>
+      </div>
+      <div class="exp-card">
+        <div class="exp-icon">⏱️</div>
+        <div class="exp-title">Steps vs Quality</div>
+        <div class="exp-desc">20–30 steps with DPM-Solver++ achieves the optimal balance of speed and image quality</div>
+      </div>
+      <div class="exp-card">
+        <div class="exp-icon">🎨</div>
+        <div class="exp-title">Style Transfer</div>
+        <div class="exp-desc">Prompt engineering alone can shift the style dramatically — no fine-tuning required</div>
+      </div>
+      <div class="exp-card">
+        <div class="exp-icon">🔄</div>
+        <div class="exp-title">Image-to-Image</div>
+        <div class="exp-desc">Strength 0.5–0.7 = best balance between preserving structure and applying new style</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Params Guide -->
+<section style="background: linear-gradient(180deg, transparent, rgba(108,99,255,0.04), transparent);">
+  <div class="container">
+    <p class="section-label">Parameter Guide</p>
+    <h2 class="section-title">Key Parameters Explained</h2>
+
+    <table class="params-table reveal">
+      <thead>
+        <tr>
+          <th>Parameter</th>
+          <th>Range</th>
+          <th>Recommended</th>
+          <th>Effect</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>num_inference_steps</td>
+          <td>5 – 100</td>
+          <td>20 – 30</td>
+          <td>More steps = sharper details, slower generation</td>
+        </tr>
+        <tr>
+          <td>guidance_scale (CFG)</td>
+          <td>1 – 30</td>
+          <td>7 – 9</td>
+          <td>Higher = more prompt-adherent, lower = more creative</td>
+        </tr>
+        <tr>
+          <td>strength (img2img)</td>
+          <td>0.0 – 1.0</td>
+          <td>0.5 – 0.7</td>
+          <td>0 = keep original, 1 = completely replace</td>
+        </tr>
+        <tr>
+          <td>seed</td>
+          <td>Any integer</td>
+          <td>Any fixed value</td>
+          <td>Same seed = reproducible result</td>
+        </tr>
+        <tr>
+          <td>width / height</td>
+          <td>256 – 768</td>
+          <td>512 × 512</td>
+          <td>SD 2.1 trained on 512px; use multiples of 64</td>
+        </tr>
+        <tr>
+          <td>negative_prompt</td>
+          <td>Text string</td>
+          <td>See tips</td>
+          <td>Tells model what to avoid in the output</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Demo -->
+<section id="demo">
+  <div class="container">
+    <p class="section-label">Interactive Demo</p>
+    <h2 class="section-title">Try the Prompt Simulator</h2>
+    <p class="section-sub">
+      This is a client-side visual demo. Run <code style="color:var(--accent)">python app.py</code> for the real AI generation.
+    </p>
+
+    <div class="demo-box reveal">
+      <div class="demo-title">💬 Prompt Builder</div>
+
+      <div style="margin-bottom:1rem;">
+        <div style="font-size:0.8rem; color:var(--muted); font-weight:700; margin-bottom:0.5rem;">STYLE TEMPLATES</div>
+        <div class="style-chips" id="styleChips">
+          <div class="style-chip active" data-style="">Custom</div>
+          <div class="style-chip" data-style="DSLR photo, ultra realistic, sharp focus, natural lighting, 8K">📷 Photorealistic</div>
+          <div class="style-chip" data-style="oil on canvas, thick brushstrokes, museum quality, Rembrandt style">🖌️ Oil Painting</div>
+          <div class="style-chip" data-style="watercolor painting, soft edges, pastel colors, artistic, paper texture">🎨 Watercolor</div>
+          <div class="style-chip" data-style="anime art style, Studio Ghibli, cel-shading, vibrant colors">🌸 Anime</div>
+          <div class="style-chip" data-style="cyberpunk style, neon lights, futuristic cityscape, holographic">🌆 Cyberpunk</div>
+          <div class="style-chip" data-style="pencil sketch, black and white, detailed linework, charcoal shading">✏️ Sketch</div>
+        </div>
+      </div>
+
+      <div class="prompt-input-area">
+        <input type="text" class="prompt-input" id="promptInput"
+          placeholder="Describe your image… e.g. 'a dragon flying over a medieval castle at sunset'"
+          value="a lone astronaut standing on an alien planet, twin moons in the sky"/>
+        <button class="btn btn-primary" onclick="simulateGenerate()" id="genBtn">
+          🎨 Preview Prompt
+        </button>
+      </div>
+
+      <div class="demo-params">
+        <div class="param-group">
+          <div class="param-label">⚙️ Inference Steps <span id="stepsVal">25</span></div>
+          <input type="range" min="5" max="75" value="25" id="stepsSlider"
+            oninput="document.getElementById('stepsVal').textContent=this.value"/>
+        </div>
+        <div class="param-group">
+          <div class="param-label">🎯 CFG Scale <span id="cfgVal">7.5</span></div>
+          <input type="range" min="1" max="20" step="0.5" value="7.5" id="cfgSlider"
+            oninput="document.getElementById('cfgVal').textContent=this.value"/>
+        </div>
+        <div class="param-group">
+          <div class="param-label">🎲 Seed <span id="seedVal">42</span></div>
+          <input type="range" min="0" max="9999" value="42" id="seedSlider"
+            oninput="document.getElementById('seedVal').textContent=this.value"/>
+        </div>
+        <div class="param-group">
+          <div class="param-label">🖼️ Num Images <span id="numVal">2</span></div>
+          <input type="range" min="1" max="4" value="2" id="numSlider"
+            oninput="document.getElementById('numVal').textContent=this.value"/>
+        </div>
+      </div>
+
+      <div id="negativeRow" style="margin-bottom:1rem;">
+        <div style="font-size:0.8rem; color:var(--muted); font-weight:700; margin-bottom:0.4rem;">🚫 NEGATIVE PROMPT</div>
+        <input type="text" class="prompt-input" style="width:100%"
+          value="blurry, low quality, distorted, ugly, watermark, text, deformed"
+          placeholder="Things to avoid in the image…"/>
+      </div>
+
+      <div class="demo-output" id="demoOutput">
+        <div class="img-placeholder">
+          <div class="icon">🎨</div>
+          <div>Your generated images will appear here</div>
+          <div style="font-size:0.75rem; color:var(--muted); margin-top:0.3rem;">Click "Preview Prompt" to simulate</div>
+        </div>
+      </div>
+
+      <div id="runCmd" style="display:none; margin-top:1.5rem; background:rgba(67,233,123,0.08); border:1px solid rgba(67,233,123,0.2); border-radius:0.75rem; padding:1.25rem;">
+        <div style="font-size:0.85rem; font-weight:700; color:var(--accent); margin-bottom:0.5rem;">🚀 Run this in the real app:</div>
+        <div id="cmdText" style="font-family:'JetBrains Mono',monospace; font-size:0.8rem; color:var(--text); background:rgba(0,0,0,0.3); padding:0.75rem; border-radius:0.4rem; word-break:break-all;"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Prompt Tips -->
+<section>
+  <div class="container">
+    <p class="section-label">Best Practices</p>
+    <h2 class="section-title">Prompt Engineering Tips</h2>
+
+    <div class="tips-grid reveal">
+      <div class="tip-card">
+        <div class="tip-title">📝 Be Descriptive</div>
+        <div class="tip-desc">Add scene context, time of day, weather, mood, and camera type.</div>
+        <div class="tip-example">"A medieval knight, golden sunset, dramatic rim lighting, 85mm lens"</div>
+      </div>
+      <div class="tip-card">
+        <div class="tip-title">🎨 Specify Art Style</div>
+        <div class="tip-desc">Name the artistic medium or artist style directly in the prompt.</div>
+        <div class="tip-example">"oil painting, impressionist style, Monet, loose brushstrokes"</div>
+      </div>
+      <div class="tip-card">
+        <div class="tip-title">✨ Quality Modifiers</div>
+        <div class="tip-desc">Add quality keywords at the end of your prompt to boost output.</div>
+        <div class="tip-example">"ultra-detailed, 8K, photorealistic, sharp focus, trending on ArtStation"</div>
+      </div>
+      <div class="tip-card">
+        <div class="tip-title">🚫 Use Negative Prompts</div>
+        <div class="tip-desc">Always specify what you don't want for cleaner results.</div>
+        <div class="tip-example">"blurry, ugly, low quality, distorted, watermark, extra limbs"</div>
+      </div>
+      <div class="tip-card">
+        <div class="tip-title">💡 Lighting Matters</div>
+        <div class="tip-desc">Lighting dramatically changes mood and realism of generated images.</div>
+        <div class="tip-example">"golden hour light, dramatic shadows, volumetric fog, rim light"</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- References -->
+<section id="references">
+  <div class="container">
+    <p class="section-label">Academic References</p>
+    <h2 class="section-title">Sources & Documentation</h2>
+
+    <div class="refs-grid reveal">
+      <a class="ref-card" href="https://arxiv.org/abs/2112.10752" target="_blank">
+        <div class="ref-num">#1 — Arxiv 2022</div>
+        <div class="ref-title">High-Resolution Image Synthesis with Latent Diffusion Models</div>
+        <div class="ref-sub">Rombach et al. — The original Stable Diffusion paper (LDM)</div>
+      </a>
+      <a class="ref-card" href="https://huggingface.co/dalle-mini/dalle-mini" target="_blank">
+        <div class="ref-num">#2 — Hugging Face</div>
+        <div class="ref-title">DALL-E mini (Craiyon)</div>
+        <div class="ref-sub">Free DALL-E inspired model — dalle-mini/dalle-mini checkpoint</div>
+      </a>
+      <a class="ref-card" href="https://huggingface.co/docs/diffusers/index" target="_blank">
+        <div class="ref-num">#3 — Hugging Face Docs</div>
+        <div class="ref-title">Diffusers Library Documentation</div>
+        <div class="ref-sub">Official docs for the HF Diffusers pipeline used in this project</div>
+      </a>
+      <a class="ref-card" href="https://platform.openai.com/docs/guides/images" target="_blank">
+        <div class="ref-num">#4 — OpenAI</div>
+        <div class="ref-title">DALL-E 3 API Documentation</div>
+        <div class="ref-sub">Official OpenAI guide for DALL-E 3 image generation API</div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer>
+  <div class="container">
+    <p>
+      🎨 <strong>Task-02</strong> · Image Generation with Pre-trained Models ·
+      <a href="https://huggingface.co/docs/diffusers" target="_blank">HF Diffusers</a> ·
+      <a href="https://openai.com" target="_blank">OpenAI</a>
+    </p>
+    <p style="margin-top:0.5rem; font-size:0.75rem;">
+      Made with ❤️ as part of the Generative AI Learning Series
+    </p>
+  </div>
+</footer>
+
+<!-- JS -->
+<script>
+  // ── Scroll Reveal ──────────────────────────────────────────────────
+  const observer = new IntersectionObserver(
+    entries => entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); }),
+    { threshold: 0.1 }
+  );
+  document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+  // ── Style Chips ────────────────────────────────────────────────────
+  const chips = document.querySelectorAll('.style-chip');
+  chips.forEach(chip => {
+    chip.addEventListener('click', () => {
+      chips.forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      const style = chip.dataset.style;
+      const promptInput = document.getElementById('promptInput');
+      if (style) {
+        const base = promptInput.value.split(',')[0].trim();
+        promptInput.value = base + ', ' + style;
+      }
+    });
+  });
+
+  // ── Canvas Image Simulation ────────────────────────────────────────
+  const PALETTES = [
+    ['#6C63FF','#FF6584','#43E97B','#0D0D1A'],
+    ['#F093FB','#F5576C','#4FACFE','#0D0D1A'],
+    ['#43E97B','#38F9D7','#4481EB','#0D0D1A'],
+    ['#FF6584','#FBBF24','#6C63FF','#0D1A2A'],
+    ['#38BDF8','#818CF8','#C084FC','#0D0D1A'],
+  ];
+
+  function drawSyntheticImage(canvas, prompt, seed, palette) {
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    const rng = mulberry32(seed);
+
+    // Background gradient
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, palette[3]);
+    grad.addColorStop(0.5, shiftColor(palette[0], -40));
+    grad.addColorStop(1, shiftColor(palette[1], -40));
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Draw abstract shapes based on prompt
+    const numShapes = 8 + Math.floor(rng() * 12);
+    for (let i = 0; i < numShapes; i++) {
+      const x    = rng() * W;
+      const y    = rng() * H;
+      const r    = 20 + rng() * 120;
+      const col  = palette[Math.floor(rng() * 3)];
+      const alpha = 0.1 + rng() * 0.3;
+
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, hexToRgba(col, alpha));
+      g.addColorStop(1, hexToRgba(col, 0));
+
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = g;
+      ctx.fill();
+    }
+
+    // Stars / dots
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    for (let i = 0; i < 40; i++) {
+      const x = rng() * W, y = rng() * H;
+      const sz = rng() * 2;
+      ctx.beginPath();
+      ctx.arc(x, y, sz, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Overlay text (prompt label)
+    const short = prompt.length > 35 ? prompt.slice(0, 32) + '…' : prompt;
+    ctx.font = 'bold 12px Inter, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.15)';
+    ctx.fillText('🎨 ' + short, 10, H - 14);
+  }
+
+  function mulberry32(a) {
+    return function() {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  function shiftColor(hex, amount) {
+    const r = Math.max(0,Math.min(255,parseInt(hex.slice(1,3),16)+amount));
+    const g = Math.max(0,Math.min(255,parseInt(hex.slice(3,5),16)+amount));
+    const b = Math.max(0,Math.min(255,parseInt(hex.slice(5,7),16)+amount));
+    return `rgb(${r},${g},${b})`;
+  }
+
+  function hexToRgba(hex, a) {
+    const r = parseInt(hex.slice(1,3),16);
+    const g = parseInt(hex.slice(3,5),16);
+    const b = parseInt(hex.slice(5,7),16);
+    return `rgba(${r},${g},${b},${a})`;
+  }
+
+  function simulateGenerate() {
+    const prompt  = document.getElementById('promptInput').value || 'a beautiful landscape';
+    const steps   = parseInt(document.getElementById('stepsSlider').value);
+    const cfg     = parseFloat(document.getElementById('cfgSlider').value);
+    const seed    = parseInt(document.getElementById('seedSlider').value);
+    const numImgs = parseInt(document.getElementById('numSlider').value);
+    const btn     = document.getElementById('genBtn');
+    const output  = document.getElementById('demoOutput');
+
+    btn.textContent = '⏳ Generating…';
+    btn.disabled = true;
+
+    // Show loading placeholders
+    output.innerHTML = '';
+    for (let i = 0; i < numImgs; i++) {
+      const ph = document.createElement('div');
+      ph.className = 'img-placeholder generating';
+      ph.innerHTML = '<div class="icon">🎨</div><div>Generating…</div>';
+      output.appendChild(ph);
+    }
+
+    // Simulate generation delay
+    const delay = Math.min(steps * 30, 2000);
+    setTimeout(() => {
+      output.innerHTML = '';
+      for (let i = 0; i < numImgs; i++) {
+        const card   = document.createElement('div');
+        card.className = 'generated-card';
+
+        const canvas = document.createElement('canvas');
+        canvas.width  = 300;
+        canvas.height = 300;
+        canvas.style.width  = '100%';
+        canvas.style.height = 'auto';
+
+        const palette = PALETTES[(seed + i) % PALETTES.length];
+        drawSyntheticImage(canvas, prompt, seed + i * 137, palette);
+
+        const label = document.createElement('div');
+        label.className = 'img-label';
+        label.textContent = `Seed: ${seed + i}`;
+
+        card.appendChild(canvas);
+        card.appendChild(label);
+        output.appendChild(card);
+      }
+
+      // Show command
+      const cmdDiv  = document.getElementById('runCmd');
+      const cmdText = document.getElementById('cmdText');
+      cmdDiv.style.display = 'block';
+      cmdText.textContent  =
+        `# Run in app.py / Jupyter:\n` +
+        `sd_pipe(\n` +
+        `  prompt="${prompt.slice(0,60)}${prompt.length>60?'…':''}",\n` +
+        `  num_inference_steps=${steps},\n` +
+        `  guidance_scale=${cfg},\n` +
+        `  num_images_per_prompt=${numImgs},\n` +
+        `  generator=torch.Generator().manual_seed(${seed}),\n` +
+        `)`;
+
+      btn.textContent = '🎨 Preview Prompt';
+      btn.disabled = false;
+    }, delay);
+  }
+</script>
+</body>
+</html>

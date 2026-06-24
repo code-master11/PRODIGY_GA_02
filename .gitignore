@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyc
+.Python
+env/
+venv/
+.venv/
+ENV/
+
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# Generated images (optional - comment out if you want to commit sample outputs)
+generated_images/
+
+# API Keys - NEVER commit these!
+.env
+*.env
+secrets.json
+config_local.py
+
+# Model cache (Hugging Face downloads ~5GB)
+# Uncomment to exclude from git:
+# ~/.cache/huggingface/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log
+logs/
+
+# Distribution / packaging
+dist/
+build/
+*.egg-info/
